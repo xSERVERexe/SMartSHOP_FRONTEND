@@ -34,6 +34,16 @@
           </a>
         }
 
+        @if (authService.isAdmin()) {
+          <a
+            routerLink="/admin"
+            routerLinkActive="border-cyan-400 text-white"
+            class="border-l-2 border-transparent pl-3.5 py-1.5 text-sm font-medium text-zinc-400 hover:text-zinc-100 transition whitespace-nowrap"
+          >
+            Panel admina
+          </a>
+        }
+
         <a
           routerLink="/cart"
           routerLinkActive="border-cyan-400 text-white"
