@@ -8,9 +8,21 @@ import { Category } from '../models/category.model';
 })
 export class CategoryService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://localhost:5089/api/categories';
+  private readonly apiUrl = '/api/categories';
 
   getCategories(): Observable<Category[]> {
     return this.http.get<Category[]>(this.apiUrl);
+  }
+
+  createCategory(name: string): Observable<Category> {
+    return this.http.post<Category>(this.apiUrl, { name });
+  }
+
+  updateCategory(id: number, name: string): Observable<Category> {
+    return this.http.put<Category>(`${this.apiUrl}/${id}`, { name });
+  }
+
+  deleteCategory(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
 }
