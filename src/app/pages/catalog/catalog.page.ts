@@ -22,7 +22,7 @@ export class CatalogPage implements OnInit, OnDestroy {
   private immediateSearch$ = new Subject<string>();
   private searchSub?: Subscription;
 
-  private allCatalogProducts = signal<Product[]>([]);
+  private suggestionPool = signal<Product[]>([]);
   products = signal<Product[]>([]);
   categories = signal<Category[]>([]);
   isLoading = signal<boolean>(true);
@@ -37,15 +37,19 @@ export class CatalogPage implements OnInit, OnDestroy {
   showSuggestions = signal<boolean>(false);
   highlightedIndex = signal<number>(-1);
 
-  readonly pageSize = 6;
+  readonly pageSizeOptions = [6, 12, 24, 48] as const;
+  pageSize = signal<number>(6);
   currentPage = signal<number>(1);
+  totalServerProducts = signal<number>(0);
+
+  isAiSearchMode = computed<boolean>(() => Boolean(this.resolvedQuery()));
 
   categoryNames = computed<string[]>(() => {
     const fromApi = this.categories().map((c) => c.name);
     if (fromApi.length > 0) {
       return ['ALL', ...Array.from(new Set(fromApi))];
     }
-    const fromProducts = this.allCatalogProducts()
+    const fromProducts = this.suggestionPool()
       .map((p) => p.categoryName)
       .filter((name): name is string => Boolean(name));
     return ['ALL', ...Array.from(new Set(fromProducts))];
@@ -65,7 +69,7 @@ export class CatalogPage implements OnInit, OnDestroy {
       }
     }
 
-    for (const p of this.allCatalogProducts()) {
+    for (const p of this.suggestionPool()) {
       if (p.categoryName.toLowerCase().includes(raw)) {
         candidates.push(p.categoryName);
       }
@@ -77,17 +81,17 @@ export class CatalogPage implements OnInit, OnDestroy {
     return Array.from(new Set(candidates)).slice(0, 6);
   });
 
-  filteredProducts = computed<Product[]>(() => {
+  aiFilteredProducts = computed<Product[]>(() => {
     const category = this.selectedCategory();
+    return this.products().filter((p) => category === 'ALL' || p.categoryName === category);
+  });
 
-    return this.products().filter((p) => {
-      return category === 'ALL' || p.categoryName === category;
-    });
+  totalItemsCount = computed<number>(() => {
+    return this.isAiSearchMode() ? this.aiFilteredProducts().length : this.totalServerProducts();
   });
 
   totalPages = computed<number>(() => {
-    const count = this.filteredProducts().length;
-    return Math.max(1, Math.ceil(count / this.pageSize));
+    return Math.max(1, Math.ceil(this.totalItemsCount() / this.pageSize()));
   });
 
   pageNumbers = computed<number[]>(() => {
@@ -95,18 +99,15 @@ export class CatalogPage implements OnInit, OnDestroy {
   });
 
   pagedProducts = computed<Product[]>(() => {
+    if (!this.isAiSearchMode()) {
+      return this.products();
+    }
     const safePage = Math.min(Math.max(1, this.currentPage()), this.totalPages());
-    const start = (safePage - 1) * this.pageSize;
-    return this.filteredProducts().slice(start, start + this.pageSize);
+    const start = (safePage - 1) * this.pageSize();
+    return this.aiFilteredProducts().slice(start, start + this.pageSize());
   });
 
   constructor() {
-    effect(() => {
-      this.searchQuery();
-      this.selectedCategory();
-      this.currentPage.set(1);
-    });
-
     effect(() => {
       const maxPage = this.totalPages();
       if (this.currentPage() > maxPage) {
@@ -117,7 +118,8 @@ export class CatalogPage implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadCategories();
-    this.loadProducts();
+    this.loadSuggestionPool();
+    this.loadPagedProducts(true);
 
     const debounced$ = this.debouncedSearch$.pipe(debounceTime(700), distinctUntilChanged());
 
@@ -142,12 +144,14 @@ export class CatalogPage implements OnInit, OnDestroy {
             if (!res) {
               this.resolvedQuery.set(null);
               this.usedAi.set(false);
-              this.products.set(this.allCatalogProducts());
+              this.currentPage.set(1);
+              this.loadPagedProducts(false);
               return;
             }
             if (res.originalQuery.trim() !== this.searchQuery().trim()) {
               return;
             }
+            this.currentPage.set(1);
             this.products.set(res.items);
             this.resolvedQuery.set(res.correctedQuery || res.originalQuery);
             this.usedAi.set(res.usedAi);
@@ -180,9 +184,11 @@ export class CatalogPage implements OnInit, OnDestroy {
             if (!res) {
               this.resolvedQuery.set(null);
               this.usedAi.set(false);
-              this.products.set(this.allCatalogProducts());
+              this.currentPage.set(1);
+              this.loadPagedProducts(false);
               return;
             }
+            this.currentPage.set(1);
             this.products.set(res.items);
             this.resolvedQuery.set(res.correctedQuery || res.originalQuery);
             this.usedAi.set(res.usedAi);
@@ -211,29 +217,40 @@ export class CatalogPage implements OnInit, OnDestroy {
     });
   }
 
-  loadProducts(showSpinner = true): void {
+  private loadSuggestionPool(): void {
+    this.productService.getPagedProducts({ limit: 100, offset: 0 }).subscribe({
+      next: (res) => this.suggestionPool.set(res.items),
+      error: () => {},
+    });
+  }
+
+  loadPagedProducts(showSpinner = false): void {
     if (showSpinner) {
       this.isLoading.set(true);
     }
     this.error.set(null);
-    this.resolvedQuery.set(null);
-    this.usedAi.set(false);
-    this.showSuggestions.set(false);
-    this.highlightedIndex.set(-1);
 
-    this.productService.getProducts().subscribe({
-      next: (data) => {
-        this.allCatalogProducts.set(data);
-        this.products.set(data);
-        this.isLoading.set(false);
-        this.isSearching.set(false);
-      },
-      error: () => {
-        this.error.set('Nie udało się pobrać produktów z serwera.');
-        this.isLoading.set(false);
-        this.isSearching.set(false);
-      },
-    });
+    const offset = (this.currentPage() - 1) * this.pageSize();
+
+    this.productService
+      .getPagedProducts({
+        limit: this.pageSize(),
+        offset,
+        category: this.selectedCategory(),
+      })
+      .subscribe({
+        next: (res) => {
+          this.products.set(res.items);
+          this.totalServerProducts.set(res.total);
+          this.isLoading.set(false);
+          this.isSearching.set(false);
+        },
+        error: () => {
+          this.error.set('Nie udało się pobrać produktów z serwera.');
+          this.isLoading.set(false);
+          this.isSearching.set(false);
+        },
+      });
   }
 
   addToCart(product: Product): void {
@@ -244,7 +261,24 @@ export class CatalogPage implements OnInit, OnDestroy {
   goToPage(page: number): void {
     const target = Math.min(Math.max(1, page), this.totalPages());
     this.currentPage.set(target);
+
+    if (!this.isAiSearchMode()) {
+      this.loadPagedProducts(false);
+    }
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  onPageSizeChange(newSize: number): void {
+    if (!Number.isFinite(newSize) || newSize < 1) {
+      return;
+    }
+    this.pageSize.set(newSize);
+    this.currentPage.set(1);
+
+    if (!this.isAiSearchMode()) {
+      this.loadPagedProducts(false);
+    }
   }
 
   onSearchChange(event: Event): void {
@@ -256,7 +290,8 @@ export class CatalogPage implements OnInit, OnDestroy {
       this.resolvedQuery.set(null);
       this.usedAi.set(false);
       this.showSuggestions.set(false);
-      this.products.set(this.allCatalogProducts());
+      this.currentPage.set(1);
+      this.loadPagedProducts(false);
       this.debouncedSearch$.next('');
       return;
     }
@@ -331,12 +366,18 @@ export class CatalogPage implements OnInit, OnDestroy {
     this.usedAi.set(false);
     this.showSuggestions.set(false);
     this.highlightedIndex.set(-1);
-    this.products.set(this.allCatalogProducts());
+    this.currentPage.set(1);
+    this.loadPagedProducts(false);
     this.immediateSearch$.next('');
   }
 
   selectCategory(category: string): void {
     this.selectedCategory.set(category);
+    this.currentPage.set(1);
+
+    if (!this.isAiSearchMode()) {
+      this.loadPagedProducts(false);
+    }
   }
 
   clearFilters(): void {
@@ -346,7 +387,8 @@ export class CatalogPage implements OnInit, OnDestroy {
     this.selectedCategory.set('ALL');
     this.showSuggestions.set(false);
     this.highlightedIndex.set(-1);
-    this.products.set(this.allCatalogProducts());
+    this.currentPage.set(1);
+    this.loadPagedProducts(false);
     this.immediateSearch$.next('');
   }
 }
