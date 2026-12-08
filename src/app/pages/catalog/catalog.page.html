@@ -9,13 +9,78 @@
   </div>
 
   <div class="space-y-4">
-    <input
-      type="text"
-      [value]="searchQuery()"
-      (input)="onSearchChange($event)"
-      placeholder="Szukaj modelu, marki lub kategorii..."
-      class="w-full bg-transparent border-b border-zinc-800 focus:border-cyan-400 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none transition cursor-text"
-    />
+    <div class="flex items-center gap-3">
+      <div class="relative flex-1">
+        <input
+          type="text"
+          [value]="searchQuery()"
+          (input)="onSearchChange($event)"
+          (focus)="onSearchFocus()"
+          (blur)="onSearchBlur()"
+          (keydown)="onSearchKeydown($event)"
+          placeholder="Szukaj modelu, marki lub kategorii..."
+          class="w-full bg-transparent border-b border-zinc-800 focus:border-cyan-400 py-2.5 pr-8 text-sm text-white placeholder-zinc-600 focus:outline-none transition cursor-text"
+        />
+
+        @if (searchQuery().length > 0) {
+          <button
+            type="button"
+            (mousedown)="$event.preventDefault(); clearSearch()"
+            aria-label="Wyczyść wyszukiwarkę"
+            title="Wyczyść wyszukiwarkę"
+            class="absolute right-1 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white text-sm leading-none px-1.5 py-1 transition cursor-pointer"
+          >
+            ✕
+          </button>
+        }
+
+        @if (showSuggestions() && suggestions().length > 0) {
+          <ul
+            class="absolute left-0 right-0 top-full z-20 mt-1 bg-zinc-950 border border-zinc-800 divide-y divide-zinc-900 shadow-lg"
+          >
+            @for (item of suggestions(); track item; let idx = $index) {
+              <li>
+                <button
+                  type="button"
+                  (mousedown)="$event.preventDefault(); selectSuggestion(item)"
+                  [class]="
+                    highlightedIndex() === idx
+                      ? 'w-full text-left px-4 py-2.5 text-xs bg-zinc-900 text-cyan-300 transition cursor-pointer'
+                      : 'w-full text-left px-4 py-2.5 text-xs text-zinc-300 hover:bg-zinc-900/70 hover:text-white transition cursor-pointer'
+                  "
+                >
+                  {{ item }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      <button
+        type="button"
+        [disabled]="isSearching()"
+        (click)="submitSearchNow()"
+        class="min-w-[116px] py-2 px-5 bg-cyan-400 hover:bg-cyan-300 disabled:opacity-70 text-zinc-950 text-xs font-semibold uppercase tracking-wider shrink-0 inline-flex items-center justify-center gap-2 transition cursor-pointer"
+      >
+        @if (isSearching()) {
+          <span
+            class="h-3.5 w-3.5 rounded-full border-2 border-zinc-950 border-t-transparent animate-spin"
+            aria-hidden="true"
+          ></span>
+          <span>Szukam...</span>
+        } @else {
+          <span>Szukaj</span>
+        }
+      </button>
+    </div>
+
+    @if (!isSearching() && resolvedQuery()) {
+      <p class="text-xs text-zinc-400">
+        Wyszukano dla:
+        <span class="text-cyan-400 font-medium">{{ resolvedQuery() }}</span>
+      </p>
+    }
 
     <div class="flex flex-wrap gap-x-5 gap-y-2 pt-1">
       @for (category of categoryNames(); track category) {
