@@ -67,6 +67,7 @@ export class AdminPage implements OnInit {
     name: ['', [Validators.required, Validators.maxLength(100)]],
     description: ['', [Validators.maxLength(500)]],
     price: [0, [Validators.required, Validators.min(0.01), Validators.max(1000000)]],
+    stockQuantity: [0, [Validators.required, Validators.min(0), Validators.max(100000)]],
     categoryId: [0, [Validators.required, Validators.min(1)]],
   });
 
@@ -420,6 +421,7 @@ export class AdminPage implements OnInit {
       name: product.name,
       description: product.description ?? '',
       price: product.price,
+      stockQuantity: product.stockQuantity ?? 0,
       categoryId: matched?.id ?? this.categories()[0]?.id ?? 0,
     });
   }
@@ -431,6 +433,7 @@ export class AdminPage implements OnInit {
       name: '',
       description: '',
       price: 0,
+      stockQuantity: 0,
       categoryId: this.categories()[0]?.id ?? 0,
     });
   }
@@ -439,6 +442,7 @@ export class AdminPage implements OnInit {
     this.productError.set(null);
     if (this.productForm.invalid) {
       this.productForm.markAllAsTouched();
+      this.productError.set('Sprawdź poprawność pól (cena > 0, stan >= 0, kategoria).');
       return;
     }
 
@@ -447,6 +451,7 @@ export class AdminPage implements OnInit {
       name: raw.name.trim(),
       description: raw.description.trim(),
       price: Number(raw.price),
+      stockQuantity: Math.max(0, Math.floor(Number(raw.stockQuantity))),
       categoryId: Number(raw.categoryId),
     };
 
