@@ -1,59 +1,47 @@
-# SmartshopFrontend
+# SMartSHOP Frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+Aplikacja kliencka sklepu **SMartSHOP** zbudowana w **Angularze** i **Tailwind CSS**. Współpracuje z backendem `SMartSHOP.Api`.
 
-## Development server
+## Najważniejsze funkcje
 
-To start a local development server, run:
+- **Katalog produktów** – paginacja, filtrowanie po kategoriach, wyszukiwarka z podpowiedziami.
+- **Dostępność i stan magazynowy** – widoczne statusy w katalogu i na stronie produktu (`Brak w magazynie`, `Ostatnie X szt.`, `Dostępne: X szt.`) oraz blokada dodawania niedostępnych pozycji.
+- **Reaktywny koszyk** – `CartService` zapisuje koszyk w przeglądarce i pilnuje limitów `stockQuantity` przy dodawaniu i zwiększaniu ilości.
+- **Obsługa `409 Conflict` przy składaniu zamówienia** – przy zmianie stanu magazynowego po stronie serwera aplikacja wyświetla komunikat błędu, pobiera aktualną listę produktów i automatycznie synchronizuje koszyk.
+- **Autoryzacja (`JWT`)** – logowanie, rejestracja i ochrona widoków zależnie od roli (`User` / `Admin`).
+- **Panel administratora** – zarządzanie użytkownikami, kategoriami oraz produktami (w tym edycja `stockQuantity`).
 
-```bash
-ng serve
-```
+## Stack technologiczny
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+- Angular (standalone components, Signals, Reactive Forms)
+- TypeScript
+- RxJS
+- Tailwind CSS
 
-## Code scaffolding
+## Uruchomienie lokalne
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+### Wymagania
 
-```bash
-ng generate component component-name
-```
+- Node.js
+- Angular CLI
+- Uruchomiony backend `SMartSHOP.Api`
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+### Kroki
 
-```bash
-ng generate --help
-```
+1. Przejdź do katalogu projektu:
+   ```bash
+   cd SMartSHOP_FRONTEND
+   ```
+2. Zainstaluj zależności:
+   ```bash
+   npm install
+   ```
+3. Uruchom serwer deweloperski:
+   ```bash
+   ng serve
+   ```
+4. Aplikacja będzie dostępna pod adresem `http://localhost:4200`.
 
-## Building
+## Powiązane repozytorium
 
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- Backend (ASP.NET Core + PostgreSQL): `SMartSHOP.Api`
