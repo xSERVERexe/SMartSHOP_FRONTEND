@@ -1,8 +1,10 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { CartService } from '../../services/cart.service';
 import { AuthService } from '../../services/auth.service';
 import { OrderService } from '../../services/order.service';
+import { ProductService } from '../../services/product.service';
 import { PlnCurrencyPipe } from '../../pipes/pln-currency.pipe';
 
 @Component({
@@ -13,6 +15,7 @@ import { PlnCurrencyPipe } from '../../pipes/pln-currency.pipe';
 export class CartPage {
   private router = inject(Router);
   private orderService = inject(OrderService);
+  private productService = inject(ProductService);
   cartService = inject(CartService);
   authService = inject(AuthService);
 
@@ -21,6 +24,14 @@ export class CartPage {
 
   private notify(message: string): void {
     window.dispatchEvent(new CustomEvent<string>('smartshop:notice', { detail: message }));
+  }
+
+  onIncrement(productId: number): void {
+    this.errorMsg.set(null);
+    const result = this.cartService.increment(productId);
+    if (!result.ok && result.message) {
+      this.errorMsg.set(result.message);
+    }
   }
 
   placeOrder(): void {
@@ -54,9 +65,39 @@ export class CartPage {
           this.notify('Zamówienie zostało złożone.');
           void this.router.navigate(['/orders']);
         },
-        error: (err) => {
+        error: (err: HttpErrorResponse) => {
           this.isPlacing.set(false);
-          this.errorMsg.set(err?.error?.message ?? 'Nie udało się złożyć zamówienia.');
+
+          if (err.status === 409) {
+            const backendMsg =
+              typeof err.error === 'object' && err.error?.message
+                ? String(err.error.message)
+                : 'Stan magazynowy zmienił się w trakcie składania zamówienia. Zaktualizowano koszyk.';
+
+            this.errorMsg.set(backendMsg);
+            this.notify(backendMsg);
+
+            this.productService.getProducts().subscribe({
+              next: (freshProducts) => {
+                this.cartService.syncWithProducts(freshProducts);
+              },
+              error: () => {
+                this.errorMsg.set('Nie udało się zaktualizować koszyka.');
+              },
+            });
+            return;
+          }
+
+          if (err.status === 401) {
+            this.errorMsg.set('Sesja wygasła. Zaloguj się ponownie.');
+            return;
+          }
+
+          const fallbackMsg =
+            typeof err.error === 'object' && err.error?.message
+              ? String(err.error.message)
+              : 'Nie udało się złożyć zamówienia.';
+          this.errorMsg.set(fallbackMsg);
         },
       });
   }

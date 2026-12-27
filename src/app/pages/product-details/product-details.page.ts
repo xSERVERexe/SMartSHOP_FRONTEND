@@ -52,7 +52,15 @@ export class ProductDetailsPage implements OnInit {
     if (!current) {
       return;
     }
-    this.cartService.addProduct(current);
+    const result = this.cartService.addProduct(current);
+    if (!result.ok) {
+      if (result.message) {
+        window.dispatchEvent(
+          new CustomEvent<string>('smartshop:notice', { detail: result.message }),
+        );
+      }
+      return;
+    }
     window.dispatchEvent(
       new CustomEvent<string>('smartshop:notice', { detail: `Dodano do koszyka: ${current.name}` }),
     );

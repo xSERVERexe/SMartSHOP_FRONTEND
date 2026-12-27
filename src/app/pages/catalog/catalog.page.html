@@ -126,6 +126,24 @@
               >
                 {{ product.categoryName }}
               </span>
+
+              <span
+                [class]="
+                  product.stockQuantity <= 0
+                    ? 'text-[11px] font-medium text-rose-400'
+                    : product.stockQuantity <= 3
+                      ? 'text-[11px] font-medium text-amber-300'
+                      : 'text-[11px] font-medium text-zinc-500'
+                "
+              >
+                @if (product.stockQuantity <= 0) {
+                  Brak w magazynie
+                } @else if (product.stockQuantity <= 3) {
+                  Ostatnie {{ product.stockQuantity }} szt.
+                } @else {
+                  Dostępne: {{ product.stockQuantity }} szt.
+                }
+              </span>
             </div>
 
             <h2
@@ -146,10 +164,11 @@
             </span>
             <button
               type="button"
+              [disabled]="product.stockQuantity <= 0"
               (click)="addToCart(product)"
-              class="text-xs font-medium text-cyan-400 hover:text-cyan-300 transition cursor-pointer"
+              class="text-xs font-medium text-cyan-400 hover:text-cyan-300 disabled:text-zinc-600 disabled:cursor-not-allowed transition cursor-pointer"
             >
-              + Dodaj do koszyka
+              {{ product.stockQuantity <= 0 ? 'Niedostępny' : '+ Dodaj do koszyka' }}
             </button>
           </div>
         </article>

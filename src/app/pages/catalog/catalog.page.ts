@@ -254,7 +254,13 @@ export class CatalogPage implements OnInit, OnDestroy {
   }
 
   addToCart(product: Product): void {
-    this.cartService.addProduct(product);
+    const result = this.cartService.addProduct(product);
+    if (!result.ok) {
+      if (result.message) {
+        this.notify(result.message);
+      }
+      return;
+    }
     this.notify(`Dodano do koszyka: ${product.name}`);
   }
 
